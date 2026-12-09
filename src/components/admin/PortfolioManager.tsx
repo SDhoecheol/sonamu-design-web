@@ -4,6 +4,15 @@ import { useNavigate } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
 import toast from 'react-hot-toast';
 
+const SUB_CATEGORY_PRESETS: Record<string, string[]> = {
+  book: ['일반 책자', '도록', '보고서', '세미나 교재', '세무회계자료'],
+  leaflet: ['리플렛', '포스터'],
+  etc: ['서식', '명함', '봉투', '상장', '스티커'],
+  promo: ['쇼핑백', '달력', '물티슈'],
+  large: ['현수막/배너', '사인물', '부착물'],
+  package: ['패키지'],
+};
+
 export default function PortfolioManager() {
   const [portfolios, setPortfolios] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -185,8 +194,26 @@ export default function PortfolioManager() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">소분류 (직접 입력)</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">소분류 (선택 또는 직접 입력)</label>
               <input type="text" value={subCategory} onChange={(e) => setSubCategory(e.target.value)} className="w-full p-2 border border-gray-300 rounded focus:ring-navy-500" required />
+              {(SUB_CATEGORY_PRESETS[category] || []).length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  {(SUB_CATEGORY_PRESETS[category] || []).map((preset) => (
+                    <button
+                      type="button"
+                      key={preset}
+                      onClick={() => setSubCategory(preset)}
+                      className={`px-2 py-0.5 text-xs rounded border transition-colors ${
+                        subCategory === preset
+                          ? 'bg-navy-900 text-white border-navy-900'
+                          : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-navy-500'
+                      }`}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div>

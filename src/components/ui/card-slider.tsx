@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, useMotionValueEvent, useTransform, type MotionValue } from "motion/react";
-import { AltArrowLeft as CaretLeft, AltArrowRight as CaretRight, MapPoint as MapPin } from "@solar-icons/react";
+import { AltArrowLeft as CaretLeft, AltArrowRight as CaretRight } from "@solar-icons/react";
 import { cn } from "../../lib/cn";
 
 /* ------------------------------------------------------------------ */
@@ -14,7 +14,6 @@ const DRAG_SENSITIVITY = 130;
 const FLING_PROJECTION = 0.18;
 const AUTO_ADVANCE_MS = 3200;
 
-/* Crisp snappy settle: optimized for high fps responsiveness */
 const SETTLE_SPRING = {
   type: "spring" as const,
   stiffness: 220,
@@ -65,13 +64,11 @@ function interpolatePosition(
   );
 }
 
-/** Signed shortest distance from deck position `base` to card `index`. */
 function circularOffset(index: number, base: number): number {
   const raw = (((index - base) % CARD_COUNT) + CARD_COUNT) % CARD_COUNT;
   return raw > CARD_COUNT / 2 ? raw - CARD_COUNT : raw;
 }
 
-/** Re-express `target` on the wheel turn closest to `current`. */
 function snapToNearest(target: number, current: number): number {
   let v = target;
   while (v < current - CARD_COUNT / 2) v += CARD_COUNT;
@@ -88,7 +85,7 @@ export interface DeckCard {
   title: string;
   location: string;
   tag: string;
-  tagIcon: React.ReactNode;
+  tagIcon?: React.ReactNode;
   imageSrc: string;
 }
 
@@ -98,19 +95,17 @@ interface SliderCardProps {
   viewProgress: MotionValue<number>;
   didDrag: React.RefObject<boolean>;
   isMobile: boolean;
+  onActiveCardClick?: () => void;
 }
 
-/**
- * One photo card in the deck. Position, tilt, scale, blur and dimming all
- * derive from the shared `viewProgress` motion value, so the card tracks
- * drags frame-by-frame without re-rendering.
- * @param {DeckCard} card - Photo, title and meta shown on the card [Required]
- * @param {number} index - Slot of this card in the deck [Required]
- * @param {MotionValue<number>} viewProgress - Shared deck position [Required]
- * @param {React.RefObject<boolean>} didDrag - True while the gesture is a drag, suppresses click [Required]
- * @param {boolean} isMobile - Use the compact geometry [Required]
- */
-function SliderCard({ card, index, viewProgress, didDrag, isMobile }: SliderCardProps) {
+function SliderCard({
+  card,
+  index,
+  viewProgress,
+  didDrag,
+  isMobile,
+  onActiveCardClick,
+}: SliderCardProps) {
   const positions = isMobile ? mobilePositions : desktopPositions;
   const at = (key: keyof PositionConfig) => (v: number) =>
     interpolatePosition(circularOffset(index, v), key, positions);
@@ -126,22 +121,27 @@ function SliderCard({ card, index, viewProgress, didDrag, isMobile }: SliderCard
 
   function handleClick() {
     if (didDrag.current) return;
+    const isCenter = Math.round(circularOffset(index, viewProgress.get())) === 0;
+    if (isCenter) {
+      onActiveCardClick?.();
+      return;
+    }
     animate(viewProgress, snapToNearest(index, viewProgress.get()), SETTLE_SPRING);
   }
 
   return (
     <motion.div
-      className="absolute touch-none transform-gpu will-change-transform"
+      className="absolute touch-pan-y transform-gpu will-change-transform cursor-pointer"
       style={{ x, y, rotate, scale, zIndex }}
       onClick={handleClick}
     >
       <div
         className={cn(
-          "relative rounded-[1.75rem] bg-white p-[5px] shadow-2xl shadow-black/50 [backface-visibility:hidden] [transform:translateZ(0)]",
+          "relative rounded-xl bg-white/95 p-[3px] shadow-2xl shadow-black/50 [backface-visibility:hidden] [transform:translateZ(0)]",
           isMobile ? "h-52 w-36" : "h-80 w-56",
         )}
       >
-        <div className="relative h-full w-full overflow-hidden rounded-[1.35rem] bg-zinc-800">
+        <div className="relative h-full w-full overflow-hidden rounded-[9px] bg-zinc-800">
           <img
             src={card.imageSrc}
             alt={card.title}
@@ -150,27 +150,25 @@ function SliderCard({ card, index, viewProgress, didDrag, isMobile }: SliderCard
             decoding="async"
             className="h-full w-full object-cover pointer-events-none"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
-          <div className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1.5 shadow-sm">
-            {card.tagIcon}
-            <span className="text-[13px] leading-none font-semibold text-zinc-900">
+          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+          <div className="absolute top-2.5 right-2.5 rounded-md bg-white/92 px-2 py-0.5 shadow-sm">
+            <span className="text-[11px] leading-none font-semibold text-zinc-900">
               {card.tag}
             </span>
           </div>
-          <div className={cn("absolute bottom-0 left-0 w-full", isMobile ? "p-3" : "p-4")}>
-            <h3 className={cn("font-semibold text-white", isMobile ? "text-sm" : "text-lg")}>
+          <div className={cn("absolute bottom-0 left-0 w-full text-left", isMobile ? "p-3" : "p-4")}>
+            <h3 className={cn("font-semibold text-white leading-snug", isMobile ? "text-xs" : "text-[15px]")}>
               {card.title}
             </h3>
-            <p className="mt-1 flex items-center gap-1 text-[13px] font-medium text-white/70">
-              <MapPin size={14} weight="Bold" />
+            <p className="mt-1 text-[12px] font-medium text-white/75">
               {card.location}
             </p>
           </div>
         </div>
-        {/* Depth fog: folds side cards into the stage. */}
+        {/* Depth fog */}
         <motion.div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-[1.75rem] bg-zinc-950"
+          className="pointer-events-none absolute inset-0 rounded-xl bg-zinc-950"
           style={{ opacity: dim }}
         />
       </div>
@@ -185,17 +183,10 @@ function SliderCard({ card, index, viewProgress, didDrag, isMobile }: SliderCard
 interface CardSliderProps {
   cards: DeckCard[];
   label?: string;
+  onActiveCardClick?: () => void;
 }
 
-/**
- * Layered-depth card carousel. Drag anywhere on the stage to spin the
- * deck (release velocity carries into a weighty spring settle), click a
- * side card to focus it, or drive it with the arrow and dot controls.
- * Auto-advances while idle; pauses on hover or pointer down.
- * @param {DeckCard[]} cards - Cards in deck order, exactly CARD_COUNT entries [Required]
- * @param {string} label - Eyebrow text + accessible carousel name [Optional, default: "Field atlas"]
- */
-export function CardSlider({ cards, label = "PORTFOLIO" }: CardSliderProps) {
+export function CardSlider({ cards, label = "포트폴리오", onActiveCardClick }: CardSliderProps) {
   const containerRef = useRef<HTMLElement>(null);
   const [isInView, setIsInView] = useState(false);
   const viewProgress = useMotionValue(0);
@@ -215,9 +206,12 @@ export function CardSlider({ cards, label = "PORTFOLIO" }: CardSliderProps) {
   useEffect(() => {
     const node = containerRef.current;
     if (!node) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      setIsInView(entry.isIntersecting);
-    }, { threshold: 0.05 });
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsInView(entry.isIntersecting);
+      },
+      { threshold: 0.05 },
+    );
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
@@ -230,7 +224,6 @@ export function CardSlider({ cards, label = "PORTFOLIO" }: CardSliderProps) {
     return () => mql.removeEventListener("change", handler);
   }, []);
 
-  /* Idle drift: runs ONLY when the deck is visible in viewport and not engaged */
   useEffect(() => {
     if (isEngaged || !isInView) return;
     const id = window.setInterval(() => {
@@ -271,8 +264,6 @@ export function CardSlider({ cards, label = "PORTFOLIO" }: CardSliderProps) {
     startX.current = null;
     startValue.current = null;
     setIsDragging(false);
-    /* Fling-aware settle: project the release velocity, but land at most
-       one slot past the gesture anchor so a hard flick reads as one deal. */
     const velocity = viewProgress.getVelocity();
     const projected = viewProgress.get() + velocity * FLING_PROJECTION;
     const target = Math.round(Math.max(anchor - 1, Math.min(anchor + 1, projected)));
@@ -285,7 +276,7 @@ export function CardSlider({ cards, label = "PORTFOLIO" }: CardSliderProps) {
       ref={containerRef}
       aria-roledescription="carousel"
       aria-label={label}
-      className="flex w-full flex-col items-center gap-2 select-none"
+      className="flex w-full flex-col items-center gap-3 select-none"
       onPointerEnter={() => setIsEngaged(true)}
       onPointerLeave={(e) => {
         onPointerUp(e);
@@ -295,25 +286,11 @@ export function CardSlider({ cards, label = "PORTFOLIO" }: CardSliderProps) {
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
     >
-      <header
-        className={cn(
-          "flex items-center justify-between",
-          isMobile ? "w-[300px]" : "w-[560px]",
-        )}
-      >
-        <p className="text-[13px] font-medium tracking-[0.2em] text-white/40 uppercase">
-          {label}
-        </p>
-        <p className="text-[13px] font-medium text-white/40 tabular-nums">
-          {String(activeIndex + 1).padStart(2, "0")} / {String(CARD_COUNT).padStart(2, "0")}
-        </p>
-      </header>
-
       <div
         className={cn(
-          "relative flex w-full touch-none items-center justify-center",
+          "relative flex w-full touch-pan-y items-center justify-center",
           isDragging ? "cursor-grabbing" : "cursor-grab",
-          isMobile ? "h-[270px]" : "h-[400px]",
+          isMobile ? "h-[260px]" : "h-[390px]",
         )}
         onPointerDown={onPointerDown}
       >
@@ -325,6 +302,7 @@ export function CardSlider({ cards, label = "PORTFOLIO" }: CardSliderProps) {
             viewProgress={viewProgress}
             didDrag={didDrag}
             isMobile={isMobile}
+            onActiveCardClick={onActiveCardClick}
           />
         ))}
       </div>

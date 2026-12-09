@@ -7,38 +7,63 @@ interface Props {
 
 interface State {
   hasError: boolean;
-  error: Error | null;
-  errorInfo: ErrorInfo | null;
 }
 
 export default class ErrorBoundary extends Component<Props, State> {
   public state: State = {
     hasError: false,
-    error: null,
-    errorInfo: null
   };
 
-  public static getDerivedStateFromError(error: Error): State {
-    return { hasError: true, error, errorInfo: null };
+  public static getDerivedStateFromError(): State {
+    return { hasError: true };
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Uncaught error:', error, errorInfo);
-    this.setState({ errorInfo });
+
+    const msg = error?.message || '';
+    const isChunkLoadError =
+      msg.includes('Failed to fetch dynamically imported module') ||
+      msg.includes('Importing a module script failed') ||
+      msg.includes('Loading chunk');
+
+    if (isChunkLoadError && typeof window !== 'undefined') {
+      const reloadKey = 'sonamu_chunk_reload_attempted';
+      if (!sessionStorage.getItem(reloadKey)) {
+        sessionStorage.setItem(reloadKey, 'true');
+        window.location.reload();
+      }
+    }
   }
 
   public render() {
     if (this.state.hasError) {
       return (
-        <div style={{ padding: '20px', backgroundColor: '#fee2e2', color: '#991b1b', minHeight: '100vh' }}>
-          <h1 style={{ fontSize: '24px', fontWeight: 'bold', marginBottom: '10px' }}>React Runtime Error</h1>
-          <p style={{ marginBottom: '20px' }}>앱을 실행하는 중 에러가 발생했습니다. 아래 에러 내용을 캡처해서 보내주세요.</p>
-          <pre style={{ backgroundColor: 'white', padding: '15px', borderRadius: '5px', overflow: 'auto' }}>
-            {this.state.error && this.state.error.toString()}
-          </pre>
-          <pre style={{ backgroundColor: 'white', padding: '15px', borderRadius: '5px', overflow: 'auto', marginTop: '10px', fontSize: '12px' }}>
-            {this.state.errorInfo?.componentStack}
-          </pre>
+        <div className="min-h-screen flex flex-col items-center justify-center bg-zinc-50 text-zinc-900 px-6 text-center">
+          <p className="text-xs font-mont font-semibold tracking-widest text-zinc-400 mb-3">
+            SONAMU DESIGN
+          </p>
+          <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 mb-2">
+            화면을 불러오는 중 문제가 발생했습니다.
+          </h1>
+          <p className="text-sm text-zinc-500 mb-8 max-w-sm">
+            잠시 후 새로고침하거나 홈으로 이동해 주세요.
+          </p>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-6 py-2.5 bg-zinc-900 text-white rounded-lg text-sm font-semibold hover:bg-zinc-800 transition-colors"
+            >
+              새로고침
+            </button>
+            <a
+              href="/"
+              className="px-6 py-2.5 border border-zinc-300 bg-white text-zinc-800 rounded-lg text-sm font-semibold hover:border-zinc-900 transition-colors"
+            >
+              홈으로 이동
+            </a>
+          </div>
         </div>
       );
     }

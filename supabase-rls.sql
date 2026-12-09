@@ -65,3 +65,19 @@ ON printer_live_status FOR INSERT WITH CHECK ( auth.uid() IS NOT NULL );
 
 CREATE POLICY "Authenticated users can delete printer live status." 
 ON printer_live_status FOR DELETE USING ( auth.uid() IS NOT NULL );
+
+
+-- E북 조회수 안전 증가 RPC 함수 (익명 UPDATE 권한 없이 조회수만 +1)
+CREATE OR REPLACE FUNCTION increment_ebook_views(e_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+BEGIN
+  UPDATE ebooks
+  SET views = COALESCE(views, 0) + 1
+  WHERE id = e_id;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION increment_ebook_views(uuid) TO anon, authenticated;

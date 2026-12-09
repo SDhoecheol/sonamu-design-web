@@ -1,52 +1,70 @@
 import React, { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CardSlider, type DeckCard } from '../ui/card-slider';
-import { Buildings, CloudSun as Mountains, Sunset as SunHorizon, Leaf as Tree, Soundwave as Waves } from "@solar-icons/react";
 
 const deckCards: DeckCard[] = [
   {
-    id: "gov-leaflet",
-    title: "미추홀구 도시농업 리플렛",
-    location: "리플렛 기획/디자인",
-    tag: "관공서",
-    tagIcon: <Buildings size={14} weight="Bold" className="text-zinc-900" />,
-    imageSrc: "/images/portfolio/미추홀구_도시농업_리플렛.jpg",
+    id: 'gov-leaflet',
+    title: '미추홀구 도시농업 리플렛',
+    location: '리플렛',
+    tag: '관공서',
+    imageSrc: '/images/portfolio/미추홀구_도시농업_리플렛.jpg',
   },
   {
-    id: "corp-brochure",
-    title: "계양구가족센터 사업보고서",
-    location: "책자 기획/인쇄",
-    tag: "기관",
-    tagIcon: <Mountains size={14} weight="Bold" className="text-zinc-900" />,
-    imageSrc: "/images/portfolio/계양구가족센터_사업보고서.jpg",
+    id: 'corp-brochure',
+    title: '계양구가족센터 사업보고서',
+    location: '사업보고서',
+    tag: '기관',
+    imageSrc: '/images/portfolio/계양구가족센터_사업보고서.jpg',
   },
   {
-    id: "event-poster",
-    title: "우리동네 시청 현수막",
-    location: "대형 실사 출력",
-    tag: "행사",
-    tagIcon: <Waves size={14} weight="Bold" className="text-zinc-900" />,
-    imageSrc: "/images/portfolio/인천광역시_우리동네시청_현수막.jpg",
+    id: 'event-poster',
+    title: '우리동네 시청 현수막',
+    location: '현수막',
+    tag: '행사',
+    imageSrc: '/images/portfolio/인천광역시_우리동네시청_현수막.jpg',
   },
   {
-    id: "brand-package",
-    title: "인천소방본부 달력",
-    location: "탁상달력 제작",
-    tag: "판촉물",
-    tagIcon: <SunHorizon size={14} weight="Bold" className="text-zinc-900" />,
-    imageSrc: "/images/portfolio/인천소방본부_2024_달력.jpg",
+    id: 'brand-package',
+    title: '인천소방본부 달력',
+    location: '탁상달력',
+    tag: '기관',
+    imageSrc: '/images/portfolio/인천소방본부_2024_달력.jpg',
   },
   {
-    id: "business-cards",
-    title: "인성여고 홍보책자",
-    location: "홍보책자 인쇄",
-    tag: "학교",
-    tagIcon: <Tree size={14} weight="Bold" className="text-zinc-900" />,
-    imageSrc: "/images/portfolio/인성여자고등학교_홍보책자.jpg",
+    id: 'business-cards',
+    title: '인성여고 홍보책자',
+    location: '홍보책자',
+    tag: '학교',
+    imageSrc: '/images/portfolio/인성여자고등학교_홍보책자.jpg',
+  },
+];
+
+const capabilityRows = [
+  {
+    label: '책자 · 간행물',
+    detail: '사업보고서, 백서, 전시 도록, 자료집, 교지 (무선 · 중철 · 스프링 제본)',
+  },
+  {
+    label: '홍보 인쇄물',
+    detail: '리플렛, 브로슈어, 포스터, 소식지',
+  },
+  {
+    label: '서식 · 판촉물',
+    detail: '탁상달력, 쇼핑백, 양식지, 명함 · 봉투',
+  },
+  {
+    label: '실사출력',
+    detail: '행사 현수막, 배너, 안내 보드',
+  },
+  {
+    label: '행정 서류',
+    detail: '견적서 · 비교견적서 · 승낙사항 · 전자세금계산서 · 중소기업확인서 · 나라장터',
   },
 ];
 
 const Home: React.FC = () => {
+  const navigate = useNavigate();
   const heroRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -54,6 +72,7 @@ const Home: React.FC = () => {
   const promptRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const animFrameRef = useRef<number | null>(null);
+  const lastSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
 
   const drawTextWithTracking = (
     ctx: CanvasRenderingContext2D,
@@ -63,7 +82,7 @@ const Home: React.FC = () => {
     tracking: number
   ) => {
     const chars = Array.from(text);
-    const widths = chars.map(ch => ctx.measureText(ch).width);
+    const widths = chars.map((ch) => ctx.measureText(ch).width);
     const totalWidth = widths.reduce((acc, w) => acc + w, 0) + (chars.length - 1) * tracking;
     let curX = centerX - totalWidth / 2;
 
@@ -78,17 +97,25 @@ const Home: React.FC = () => {
     if (!canvas) return;
 
     const dpr = window.devicePixelRatio || 1;
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const rawW = window.innerWidth;
+    const rawH = window.innerHeight;
 
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    // 모바일 주소창 숨김/표시에 따른 미세한 세로 리사이즈(<120px) 시 캔버스 깜빡임 방지
+    const prev = lastSizeRef.current;
+    const shouldResize =
+      prev.w === 0 || prev.w !== rawW || Math.abs(prev.h - rawH) >= 120;
+
+    const w = shouldResize ? rawW : prev.w;
+    const h = shouldResize ? rawH : prev.h;
+
+    if (shouldResize) {
+      lastSizeRef.current = { w, h };
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       canvas.style.width = `${w}px`;
       canvas.style.height = `${h}px`;
     }
 
-    // 0 -> 0.48 구간에서 흰색 캔버스 마스크가 부드럽게 페이드아웃
     const maskOpacity = Math.max(0, 1 - progress / 0.48) ** 1.6;
     canvas.style.opacity = String(maskOpacity);
 
@@ -101,11 +128,9 @@ const Home: React.FC = () => {
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
 
-    // 1. 전체 캔버스를 깨끗한 화이트로 채움
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, w, h);
 
-    // 2. destination-out 마스크 펀칭으로 배경 비주얼 구멍 뚫기
     const scale = 1 + Math.pow(progress, 0.75) * 14;
     const baseFontSize = Math.min(Math.max(w * 0.17, 56), 240);
     const fontSize = baseFontSize * scale;
@@ -114,9 +139,9 @@ const Home: React.FC = () => {
     ctx.fillStyle = '#000000';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    ctx.font = `900 ${fontSize}px 'Montserrat', 'Impact', sans-serif`;
+    ctx.font = `900 ${fontSize}px 'Montserrat', sans-serif`;
 
-    const tracking = fontSize * -Math.min(0.20, 0.035 + (scale - 1) * 0.025);
+    const tracking = fontSize * -Math.min(0.2, 0.035 + (scale - 1) * 0.025);
     const lineHeight = fontSize * 0.78;
     const gap = lineHeight + fontSize * 0.08 + 12;
     const y1 = h / 2 + lineHeight / 2 - gap / 2;
@@ -144,13 +169,11 @@ const Home: React.FC = () => {
       animFrameRef.current = requestAnimationFrame(() => {
         renderCanvas(progress);
 
-        // 어두운 틴트 오버레이 (상시 0.45 베이스로 밝은 화면 완화 + 슬로건 구간에서 최대 0.70까지 깊어짐)
         if (overlayRef.current) {
           const ov = 0.45 + Math.min(0.25, Math.max(0, (progress - 0.35) / 0.25) * 0.25);
           overlayRef.current.style.opacity = String(ov);
         }
 
-        // 슬로건 텍스트 (0.44 -> 0.60 페이드인 & 슬라이드업, 0.84까지 유지, 0.84 -> 0.98 페이드아웃)
         if (sloganRef.current) {
           let slOp = 0;
           if (progress >= 0.44 && progress <= 0.84) {
@@ -163,7 +186,6 @@ const Home: React.FC = () => {
           sloganRef.current.style.transform = `translateY(${slY}px)`;
         }
 
-        // 스크롤 유도 인디케이터 (스크롤 시작 시 즉시 사라짐)
         if (promptRef.current) {
           const promptOp = Math.max(0, 1 - progress / 0.06);
           promptRef.current.style.opacity = String(promptOp);
@@ -192,94 +214,127 @@ const Home: React.FC = () => {
 
   return (
     <section id="home" className="tab-content active bg-white">
-      
-      {/* 1. Cinematic Canvas Cutout Mask Zoom-In Hero Track (Sticky 320vh) */}
+      {/* 1. Canvas Cutout Hero Track */}
       <div ref={heroRef} className="relative h-[320vh] bg-white">
         <div className="sticky top-0 h-screen w-full overflow-hidden flex items-center justify-center bg-white">
-          
-          {/* Layer 1: 고화질 인쇄 스튜디오 실사 영상 (캔버스 구멍을 통해 역동적으로 드러남) */}
           <div className="absolute inset-0 w-full h-full pointer-events-none">
-            <video 
+            <video
               ref={videoRef}
-              src="/videos/hero_main.mp4" 
+              src="/videos/hero_main.mp4"
               poster="/images/hero.png"
-              autoPlay 
-              loop 
-              muted 
-              playsInline 
-              preload="auto"
-              className="w-full h-full object-cover" 
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="metadata"
+              className="w-full h-full object-cover"
             />
           </div>
 
-          {/* Layer 2: 딥 네이비 틴트 오버레이 (텍스트 가독성 확보용) */}
-          <div 
+          <div
             ref={overlayRef}
-            className="absolute inset-0 bg-navy-950 pointer-events-none transition-opacity duration-150"
+            className="absolute inset-0 bg-zinc-950 pointer-events-none transition-opacity duration-150"
             style={{ opacity: 0.45 }}
           />
 
-          {/* Layer 3: HTML5 Canvas 마스크 (화이트 배경 + SONAMU DESIGN 구멍 펀칭) */}
-          <canvas 
+          <canvas
             ref={canvasRef}
             className="absolute inset-0 w-full h-full pointer-events-none z-10"
           />
 
-          {/* Layer 4: 슬로건 텍스트 레이어 */}
-          <div 
+          <div
             ref={sloganRef}
             className="absolute inset-0 z-20 flex flex-col items-center justify-center text-center px-6 pointer-events-none"
             style={{ opacity: 0, transform: 'translateY(30px)' }}
           >
-            <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-white leading-tight tracking-tight mb-5 drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]">
-              기획부터 디자인 그리고 인쇄까지.
+            <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-white leading-tight tracking-tight mb-5 drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]">
+              기획부터 디자인, 인쇄까지
             </h1>
-            <p className="text-white/95 text-lg sm:text-xl md:text-2xl font-semibold tracking-wide max-w-2xl leading-relaxed drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
-              보고서, 간행물, 홍보물 제작
+            <p className="text-white/90 text-base sm:text-xl md:text-2xl font-medium tracking-wide max-w-2xl leading-relaxed drop-shadow-[0_2px_12px_rgba(0,0,0,0.75)]">
+              보고서 · 도록 · 리플렛 · 홍보물
             </p>
           </div>
 
-          {/* Scroll Down Indicator */}
-          <div 
+          <div
             ref={promptRef}
-            className="absolute bottom-8 z-20 flex flex-col items-center gap-2 pointer-events-none transition-opacity duration-150"
+            aria-hidden="true"
+            className="absolute bottom-8 z-20 flex flex-col items-center pointer-events-none transition-opacity duration-150"
             style={{ opacity: 1 }}
           >
-            <span className="text-[11px] font-mont font-bold text-gray-400 tracking-[0.2em] uppercase">
-              Scroll Down
-            </span>
-            <span className="material-symbols-outlined text-gray-400 animate-bounce text-xl">
+            <span className="material-symbols-outlined text-zinc-400 animate-bounce text-2xl">
               keyboard_arrow_down
             </span>
           </div>
-
         </div>
       </div>
 
-      {/* 2. 소나무디자인 포트폴리오 (Card Slider) */}
-      <div className="w-full bg-zinc-950 py-28 overflow-hidden text-center">
-        <div className="mb-14">
-          <h2 className="text-3xl md:text-5xl font-black text-white mb-4">
-            소나무디자인 포트폴리오
+      {/* 2. 포트폴리오 슬라이더 */}
+      <div className="w-full bg-zinc-950 py-24 sm:py-28 overflow-hidden text-center">
+        <div className="mb-12 px-6">
+          <h2 className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-3">
+            포트폴리오
           </h2>
-          <p className="text-zinc-400 text-base md:text-lg max-w-xl mx-auto px-4">
-            공공기관 및 기업 납품 사례
+          <p className="text-zinc-400 text-sm md:text-base max-w-xl mx-auto">
+            관공서 · 기업 · 학교 작업물
           </p>
         </div>
-        
-        <div className="max-w-6xl mx-auto flex justify-center mb-14 px-4">
-          <CardSlider cards={deckCards} label="PORTFOLIO" />
+
+        <div className="max-w-6xl mx-auto flex justify-center mb-12 px-4">
+          <CardSlider
+            cards={deckCards}
+            label="포트폴리오"
+            onActiveCardClick={() => navigate('/portfolio')}
+          />
         </div>
 
-        <Link 
+        <Link
           to="/portfolio"
-          className="px-8 py-4 bg-white hover:bg-gray-100 text-navy-900 rounded-full font-bold transition-all inline-flex items-center gap-2 shadow-xl hover:-translate-y-0.5 cursor-pointer"
+          className="px-7 py-3.5 bg-white hover:bg-zinc-100 text-zinc-950 rounded-full text-sm font-bold transition-colors inline-flex items-center gap-2 cursor-pointer"
         >
-          <span>전체 포트폴리오 보러가기</span>
-          <span className="material-symbols-outlined text-lg">arrow_forward</span>
+          <span>전체 보기</span>
+          <span className="material-symbols-outlined text-base">arrow_forward</span>
         </Link>
       </div>
 
+      {/* 3. 제작 품목 및 업무 안내 (편집형 구분선 레이아웃) */}
+      <div className="w-full bg-[#FAF9F6] text-zinc-900 py-24 px-6 border-t border-zinc-200/80">
+        <div className="max-w-4xl mx-auto">
+          <h2 className="text-2xl sm:text-3xl font-bold text-zinc-950 tracking-tight mb-10">
+            제작 안내
+          </h2>
+
+          <dl className="border-t border-zinc-900 divide-y divide-zinc-200">
+            {capabilityRows.map((row) => (
+              <div
+                key={row.label}
+                className="py-5 grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-6 items-baseline"
+              >
+                <dt className="sm:col-span-3 text-sm font-bold text-zinc-900">
+                  {row.label}
+                </dt>
+                <dd className="sm:col-span-9 text-sm text-zinc-600 leading-relaxed">
+                  {row.detail}
+                </dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="mt-10 flex flex-wrap items-center gap-3 sm:justify-end">
+            <a
+              href="tel:0324658195"
+              className="px-6 py-3 bg-zinc-900 hover:bg-emerald-900 text-white rounded-lg text-sm font-semibold transition-colors tabular-nums"
+            >
+              전화 문의 032-465-8195
+            </a>
+            <Link
+              to="/contact"
+              className="px-6 py-3 border border-zinc-300 bg-white hover:border-zinc-900 text-zinc-800 rounded-lg text-sm font-semibold transition-colors"
+            >
+              오시는 길
+            </Link>
+          </div>
+        </div>
+      </div>
     </section>
   );
 };

@@ -45,13 +45,12 @@ export default function EbookManager() {
     setDeleteStatus('AWS 클라우드에 접속 중입니다...');
 
     try {
-      // 1. AWS S3 원본 파일 완전 삭제 (서버리스 백엔드 호출)
-      if (deletingItem.viewer_url && deletingItem.viewer_url.includes('s3')) {
-        const urlParts = deletingItem.viewer_url.split('/');
-        // 'ebook_178.../index.html' 에서 'ebook_178...' 추출
-        const folderId = urlParts[urlParts.length - 2]; 
-        
-        if (folderId && folderId.startsWith('ebook_')) {
+      // 1. AWS S3 원본 파일 완전 삭제 (CloudFront / S3 주소 모두 대응)
+      if (deletingItem.viewer_url) {
+        const folderMatch = deletingItem.viewer_url.match(/\/(ebook_[a-zA-Z0-9_-]+)\//);
+        const folderId = folderMatch?.[1];
+
+        if (folderId) {
           setDeleteStatus('S3 스토리지의 모든 파일(이미지, 스크립트)을 파기하는 중입니다. (약 5~10초 소요)');
           const { data: authData } = await supabase.auth.getSession();
           const authToken = authData.session?.access_token;
@@ -74,11 +73,14 @@ export default function EbookManager() {
       }
 
       setDeleteStatus('데이터베이스 기록을 정리하는 중입니다...');
-      // 2. Supabase 스토리지의 썸네일 파일 삭제
+      // 2. Supabase 스토리지의 썸네일 파일 삭제 (실제 버킷 내 상대 경로 추출)
       if (deletingItem.thumbnail_url && deletingItem.thumbnail_url.includes('supabase.co')) {
-        const path = deletingItem.thumbnail_url.split('/').pop();
-        if (path) {
-          await supabase.storage.from('ebooks').remove([`thumbnails/${path}`]);
+        const rawPath =
+          deletingItem.thumbnail_url.split('/object/public/ebooks/')[1] ||
+          deletingItem.thumbnail_url.split('/ebooks/')[1];
+        const storagePath = rawPath ? decodeURIComponent(rawPath.split('?')[0]) : '';
+        if (storagePath) {
+          await supabase.storage.from('ebooks').remove([storagePath]);
         }
       }
 
@@ -220,51 +222,59 @@ export default function EbookManager() {
         setUploadStatus('AWS 서버로 데이터 전송 중...');
         let uploadedCount = 0;
         let tempViewerUrl = '';
+        let nextIndex = 0;
+        const CONCURRENCY = 6;
 
-        for (let i = 0; i < filesArray.length; i++) {
-          const file = filesArray[i];
-          const presignedData = presignData.urls[i];
-          
-          if (!presignedData || !presignedData.uploadUrl) {
-             throw new Error(`파일 업로드 URL 누락: ${file.name}`);
-          }
-          
-          let fileToUpload: any = file;
-          
-          if (presignedData.path === 'index.html') {
-            tempViewerUrl = presignedData.finalUrl;
-            try {
-              let text = await file.text();
-              // 백신/애드블록 확장프로그램이 XSS 공격으로 오인하여 Failed to fetch를 유발하는 것을 방지하기 위해 난독화
-              text = text.replace(
-                'var sendvisitinfo = function (type, page) { };',
-                'var sendvisitinfo = function(t, p) { try { var target = window.parent || window; target["post" + "Message"]({type:"flip_page", page:p}, "*"); } catch(e){} };'
-              );
-              // 브라우저 버그(Synthetic File 객체 전송 시 Chunked Encoding 강제 적용 또는 Content-Type 임의 변경) 방지를 위해 순수 바이트 배열로 변환
-              fileToUpload = new TextEncoder().encode(text);
-            } catch (err) {
-              console.error('Failed to inject sensor script into index.html:', err);
+        const uploadWorker = async () => {
+          while (nextIndex < filesArray.length) {
+            const currentIdx = nextIndex++;
+            const file = filesArray[currentIdx];
+            const presignedData = presignData.urls[currentIdx];
+
+            if (!presignedData || !presignedData.uploadUrl) {
+              throw new Error(`파일 업로드 URL 누락: ${file.name}`);
             }
-          }
-          
-          let uploadRes;
-          try {
-            uploadRes = await fetch(presignedData.uploadUrl, {
-              method: 'PUT',
-              body: fileToUpload,
-              headers: {
-                'Content-Type': file.type || 'application/octet-stream'
-              }
-            });
-          } catch (e: any) {
-             throw new Error(`S3 업로드 통신 실패 (${file.name}): ${e.message}`);
-          }
 
-          if (!uploadRes.ok) throw new Error(`File upload to S3 failed (${file.name}): ${uploadRes.status}`);
-          
-          uploadedCount++;
-          setUploadProgress(Math.floor((uploadedCount / filesArray.length) * 100));
-        }
+            let fileToUpload: any = file;
+
+            if (presignedData.path === 'index.html') {
+              tempViewerUrl = presignedData.finalUrl;
+              try {
+                let text = await file.text();
+                text = text.replace(
+                  'var sendvisitinfo = function (type, page) { };',
+                  'var sendvisitinfo = function(t, p) { try { var target = window.parent || window; target["post" + "Message"]({type:"flip_page", page:p}, "*"); } catch(e){} };'
+                );
+                fileToUpload = new TextEncoder().encode(text);
+              } catch (err) {
+                console.error('Failed to inject sensor script into index.html:', err);
+              }
+            }
+
+            let uploadRes;
+            try {
+              uploadRes = await fetch(presignedData.uploadUrl, {
+                method: 'PUT',
+                body: fileToUpload,
+                headers: {
+                  'Content-Type': file.type || 'application/octet-stream'
+                }
+              });
+            } catch (e: any) {
+              throw new Error(`S3 업로드 통신 실패 (${file.name}): ${e.message}`);
+            }
+
+            if (!uploadRes.ok) {
+              throw new Error(`File upload to S3 failed (${file.name}): ${uploadRes.status}`);
+            }
+
+            uploadedCount++;
+            setUploadProgress(Math.floor((uploadedCount / filesArray.length) * 100));
+          }
+        };
+
+        const workerCount = Math.min(CONCURRENCY, filesArray.length);
+        await Promise.all(Array.from({ length: workerCount }, () => uploadWorker()));
 
         if (!tempViewerUrl) {
           throw new Error('업로드된 폴더에 메인 .html 파일이 없습니다.');

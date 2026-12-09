@@ -8,9 +8,9 @@ export default async function handler(req, res) {
   const supabaseKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
   
   // 기본 설정 (에러 발생 시 폴백)
-  let ogTitle = '소나무디자인 - SONAMU DESIGN';
-  let ogImage = 'https://www.sonamudesign.com/images/default-og.jpg';
-  let ogDescription = '인쇄 기획부터 납품까지 완벽한 파트너, 소나무디자인';
+  let ogTitle = '소나무디자인';
+  let ogImage = 'https://www.sonamudesign.com/images/og-sonamu.png';
+  let ogDescription = '보고서 · 도록 · 리플렛 · 홍보물 기획·디자인·인쇄, 인천 소나무디자인';
 
   if (id && supabaseUrl && supabaseKey) {
     try {
@@ -26,7 +26,7 @@ export default async function handler(req, res) {
       if (data) {
         ogTitle = data.title;
         ogImage = data.thumbnail_url || ogImage;
-        ogDescription = `${data.title} - 소나무디자인 제작/지원`;
+        ogDescription = `${data.title} · 소나무디자인`;
       }
     } catch (dbError) {
       console.error('Supabase fetch error:', dbError);
@@ -63,21 +63,31 @@ export default async function handler(req, res) {
     let html = await response.text();
 
     // 3. 로드한 원본 HTML에 메타 태그 교체 및 주입 (이스케이프 적용)
+    const viewerCanonical = `${baseUrl}/viewer/${safeId}`;
     const ogTags = `
+    <link rel="canonical" href="${viewerCanonical}" />
+    <meta name="description" content="${safeDesc}" />
     <meta property="og:title" content="${safeTitle}" />
     <meta property="og:description" content="${safeDesc}" />
     <meta property="og:image" content="${safeImage}" />
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="${baseUrl}/viewer/${safeId}" />`;
-    
-    // 기본적으로 있던 og: 태그들을 삭제 (중복 방지)
+    <meta property="og:url" content="${viewerCanonical}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${safeTitle}" />
+    <meta name="twitter:description" content="${safeDesc}" />
+    <meta name="twitter:image" content="${safeImage}" />`;
+
+    // 기존 og/twitter/canonical/description 태그 제거 (중복 방지)
     html = html.replace(/<meta property="og:.*?" content=".*?" \/>/g, '');
-    
+    html = html.replace(/<meta name="twitter:.*?" content=".*?" \/>/g, '');
+    html = html.replace(/<meta name="description" content=".*?" \/>/g, '');
+    html = html.replace(/<link rel="canonical" href=".*?" \/>/g, '');
+
     // <head> 바로 뒤에 커스텀 태그 삽입
     html = html.replace('<head>', `<head>\n${ogTags}`);
-    
+
     // 브라우저 탭 타이틀 교체
-    html = html.replace(/<title>.*?<\/title>/, `<title>${safeTitle}</title>`);
+    html = html.replace(/<title>.*?<\/title>/, `<title>${safeTitle} | 소나무디자인</title>`);
 
     // 4. 완성된 HTML을 클라이언트(카카오톡 로봇 포함)에게 반환
     res.setHeader('Content-Type', 'text/html; charset=utf-8');

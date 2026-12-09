@@ -30,11 +30,23 @@ export default function EbookViewerPage() {
       
       if (data && data.viewer_url) {
         setEbook(data);
+        document.title = `${data.title} | 소나무디자인`;
         if (!data.password) {
           setIsUnlocked(true);
         }
-        
-        await supabase.from('ebooks').update({ views: (data.views || 0) + 1 }).eq('id', id);
+
+        const viewSessionKey = `viewed_ebook_${id}`;
+        if (!sessionStorage.getItem(viewSessionKey)) {
+          try {
+            const { error: rpcError } = await supabase.rpc('increment_ebook_views', { e_id: id });
+            if (rpcError) {
+              await supabase.from('ebooks').update({ views: (data.views || 0) + 1 }).eq('id', id);
+            }
+            sessionStorage.setItem(viewSessionKey, 'true');
+          } catch {
+            // 조회수 집계 실패가 열람을 막지 않도록 무시
+          }
+        }
 
         // 총 페이지 수 파악 (CORS 우회를 위해 서버 백엔드 경유)
         try {
@@ -44,14 +56,13 @@ export default function EbookViewerPage() {
             const result = await proxyRes.json();
             if (result.totalPages) {
               setTotalPages(result.totalPages);
-              console.log("Total pages detected:", result.totalPages);
             }
           }
         } catch (e) {
-          console.error("Failed to load book config via proxy:", e);
+          console.error('Failed to load book config via proxy:', e);
         }
       } else {
-        alert('E북을 찾을 수 없습니다.');
+        toast.error('전자책을 찾을 수 없습니다.');
         navigate('/');
       }
       setLoading(false);
@@ -126,7 +137,6 @@ export default function EbookViewerPage() {
         // e.data.page가 "97-98" 형태로 들어올 수 있으므로 숫자만 추출하여 최대값 사용
         const pages = String(e.data.page).match(/\d+/g);
         const maxPage = pages ? Math.max(...pages.map(Number)) : 0;
-        console.log("Flipped to max page:", maxPage);
         
         // 마지막 페이지 이상 도달 시 아웃트로 표시 (단, 계속 읽기를 누른 경우 제외)
         if (totalPages > 0 && maxPage >= totalPages) {
@@ -170,38 +180,38 @@ export default function EbookViewerPage() {
 
   if (!isUnlocked) {
     return (
-      <div className="w-full h-screen flex flex-col items-center justify-center bg-gray-50 p-4">
-        <div className="max-w-md w-full bg-white p-8 rounded-2xl shadow-lg border border-gray-100 text-center">
-          <div className="w-16 h-16 bg-navy-50 rounded-full flex items-center justify-center mx-auto mb-4">
-            <span className="material-symbols-outlined text-3xl text-navy-900">lock</span>
+      <div className="w-full h-screen flex flex-col items-center justify-center bg-[#FAF9F6] p-4">
+        <div className="max-w-md w-full bg-white p-8 rounded-lg border border-zinc-200 text-center">
+          <div className="w-12 h-12 bg-zinc-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <span className="material-symbols-outlined text-2xl text-zinc-800">lock</span>
           </div>
-          <h2 className="text-2xl font-bold text-navy-900 mb-2">보안 문서</h2>
-          <p className="text-gray-500 mb-6 font-medium text-sm">
-            "{ebook.title}" E북은 비밀번호로 보호되어 있습니다.<br/>
-            열람을 위해 비밀번호를 입력해주세요.
+          <h2 className="text-xl font-bold text-zinc-950 mb-2">비밀번호 입력</h2>
+          <p className="text-zinc-500 mb-6 text-sm leading-relaxed">
+            "{ebook.title}"<br />
+            열람 비밀번호를 입력해 주세요.
           </p>
-          
+
           <form onSubmit={handleUnlock} className="space-y-4">
             <div>
               <input
                 type="password"
                 value={inputPassword}
                 onChange={(e) => setInputPassword(e.target.value)}
-                placeholder="비밀번호를 입력하세요"
-                className="w-full p-4 border border-gray-200 rounded-lg text-center text-lg focus:outline-none focus:ring-2 focus:ring-navy-500 transition-all"
+                placeholder="비밀번호"
+                className="w-full p-3.5 border border-zinc-200 rounded-lg text-center text-base focus:outline-none focus:border-zinc-900 transition-colors"
                 autoFocus
               />
-              {errorMsg && <p className="text-red-500 text-sm mt-2 font-bold">{errorMsg}</p>}
+              {errorMsg && <p className="text-red-600 text-xs mt-2 font-semibold">{errorMsg}</p>}
             </div>
             <button
               type="submit"
-              className="w-full bg-navy-900 text-white p-4 rounded-lg font-bold hover:bg-navy-800 transition-colors"
+              className="w-full bg-zinc-900 text-white p-3.5 rounded-lg font-semibold hover:bg-emerald-900 transition-colors"
             >
               확인
             </button>
           </form>
-          <div className="mt-8 pt-6 border-t border-gray-100">
-            <p className="text-xs text-gray-400 font-medium">소나무디자인 전자책 뷰어</p>
+          <div className="mt-7 pt-5 border-t border-zinc-100">
+            <p className="text-xs text-zinc-400">소나무디자인</p>
           </div>
         </div>
       </div>
@@ -234,24 +244,25 @@ export default function EbookViewerPage() {
             alt="Cover" 
             className="w-48 sm:w-64 h-auto shadow-2xl mb-8 rounded-sm" 
           />
-          <p className="text-gray-200 text-base sm:text-lg font-light mb-10 tracking-wide text-center px-4">
-            본 E-Book 및 인쇄물은 소나무디자인에서 <span className="font-bold text-white">제작</span>하였습니다.
+          <p className="text-zinc-200 text-sm sm:text-base font-medium mb-8 tracking-wide text-center px-4">
+            디자인 · 인쇄 &nbsp; <span className="text-white font-bold">소나무디자인</span>
           </p>
-          <div className="flex flex-col sm:flex-row gap-4">
+          <div className="flex flex-col sm:flex-row gap-3">
             <a 
               href="https://www.sonamudesign.com/portfolio" 
               target="_blank" 
-              className="group flex items-center justify-center gap-2 bg-white text-gray-900 px-8 py-4 rounded-full transition-all cursor-pointer font-bold hover:bg-gray-100"
+              rel="noopener noreferrer"
+              className="group flex items-center justify-center gap-2 bg-white text-zinc-950 px-7 py-3.5 rounded-full transition-colors cursor-pointer text-sm font-bold hover:bg-zinc-100"
             >
-              <span>포트폴리오 둘러보기</span>
-              <span className="material-symbols-outlined text-sm group-hover:translate-x-1 transition-transform">arrow_forward</span>
+              <span>포트폴리오 보기</span>
+              <span className="material-symbols-outlined text-sm group-hover:translate-x-0.5 transition-transform">arrow_forward</span>
             </a>
             <button 
+              type="button"
               onClick={handleKeepReading}
-              className="group flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-8 py-4 rounded-full transition-all backdrop-blur-md cursor-pointer"
+              className="group flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-7 py-3.5 rounded-full transition-colors backdrop-blur-md cursor-pointer text-sm font-medium"
             >
-              <span className="font-medium">계속 읽기</span>
-              <span className="material-symbols-outlined text-sm">menu_book</span>
+              <span>계속 읽기</span>
             </button>
           </div>
         </div>
@@ -331,19 +342,19 @@ export default function EbookViewerPage() {
           <form onSubmit={handleSubmitGuestbook} className="flex flex-col gap-3">
             <input
               type="text"
-              placeholder="작성자 성명 (또는 닉네임)"
+              placeholder="이름"
               value={gbAuthor}
               onChange={(e) => setGbAuthor(e.target.value)}
-              className="w-full p-2 border border-gray-200 rounded text-sm focus:outline-none focus:border-navy-500 focus:ring-1 focus:ring-navy-500"
+              className="w-full p-2 border border-gray-200 rounded text-sm focus:outline-none focus:border-zinc-900"
               maxLength={20}
               required
             />
             <div className="relative">
               <textarea
-                placeholder="내용을 입력하세요..."
+                placeholder="내용을 남겨 주세요"
                 value={gbContent}
                 onChange={(e) => setGbContent(e.target.value)}
-                className="w-full p-2 border border-gray-200 rounded text-sm resize-none focus:outline-none focus:border-navy-500 focus:ring-1 focus:ring-navy-500 pr-12"
+                className="w-full p-2 border border-gray-200 rounded text-sm resize-none focus:outline-none focus:border-zinc-900 pr-12"
                 rows={3}
                 required
               />
