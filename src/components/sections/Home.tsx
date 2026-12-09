@@ -40,29 +40,6 @@ const deckCards: DeckCard[] = [
   },
 ];
 
-const capabilityRows = [
-  {
-    label: '책자 · 간행물',
-    detail: '사업보고서, 백서, 전시 도록, 자료집, 교지 (무선 · 중철 · 스프링 제본)',
-  },
-  {
-    label: '홍보 인쇄물',
-    detail: '리플렛, 브로슈어, 포스터, 소식지',
-  },
-  {
-    label: '서식 · 판촉물',
-    detail: '탁상달력, 쇼핑백, 양식지, 명함 · 봉투',
-  },
-  {
-    label: '실사출력',
-    detail: '행사 현수막, 배너, 안내 보드',
-  },
-  {
-    label: '행정 서류',
-    detail: '견적서 · 비교견적서 · 승낙사항 · 전자세금계산서 · 중소기업확인서 · 나라장터',
-  },
-];
-
 const Home: React.FC = () => {
   const navigate = useNavigate();
   const heroRef = useRef<HTMLDivElement>(null);
@@ -294,46 +271,6 @@ const Home: React.FC = () => {
           <span>전체 보기</span>
           <span className="material-symbols-outlined text-base">arrow_forward</span>
         </Link>
-      </div>
-
-      {/* 3. 제작 품목 및 업무 안내 (편집형 구분선 레이아웃) */}
-      <div className="w-full bg-[#FAF9F6] text-zinc-900 py-24 px-6 border-t border-zinc-200/80">
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-2xl sm:text-3xl font-bold text-zinc-950 tracking-tight mb-10">
-            제작 안내
-          </h2>
-
-          <dl className="border-t border-zinc-900 divide-y divide-zinc-200">
-            {capabilityRows.map((row) => (
-              <div
-                key={row.label}
-                className="py-5 grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-6 items-baseline"
-              >
-                <dt className="sm:col-span-3 text-sm font-bold text-zinc-900">
-                  {row.label}
-                </dt>
-                <dd className="sm:col-span-9 text-sm text-zinc-600 leading-relaxed">
-                  {row.detail}
-                </dd>
-              </div>
-            ))}
-          </dl>
-
-          <div className="mt-10 flex flex-wrap items-center gap-3 sm:justify-end">
-            <a
-              href="tel:0324658195"
-              className="px-6 py-3 bg-zinc-900 hover:bg-emerald-900 text-white rounded-lg text-sm font-semibold transition-colors tabular-nums"
-            >
-              전화 문의 032-465-8195
-            </a>
-            <Link
-              to="/contact"
-              className="px-6 py-3 border border-zinc-300 bg-white hover:border-zinc-900 text-zinc-800 rounded-lg text-sm font-semibold transition-colors"
-            >
-              오시는 길
-            </Link>
-          </div>
-        </div>
       </div>
     </section>
   );

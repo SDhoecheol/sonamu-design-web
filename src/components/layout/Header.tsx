@@ -45,12 +45,6 @@ const Header: React.FC = () => {
               {item.label}
             </NavLink>
           ))}
-          <a
-            href="tel:0324658195"
-            className="text-xs font-semibold text-zinc-600 hover:text-emerald-800 border-l border-zinc-200 pl-6 tabular-nums transition-colors"
-          >
-            032-465-8195
-          </a>
         </nav>
 
         {/* Mobile Hamburger Button */}
@@ -90,16 +84,6 @@ const Header: React.FC = () => {
               </li>
             ))}
           </ul>
-          <div className="mt-3 pt-3 border-t border-zinc-100">
-            <a
-              href="tel:0324658195"
-              className="inline-flex items-center gap-2 py-1.5 text-sm font-semibold text-zinc-700 hover:text-emerald-800 tabular-nums"
-            >
-              <span>전화 문의</span>
-              <span className="text-zinc-400">·</span>
-              <span>032-465-8195</span>
-            </a>
-          </div>
         </div>
       )}
     </header>

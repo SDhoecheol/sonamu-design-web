@@ -42,7 +42,7 @@ const Contact = () => {
   };
 
   return (
-    <section id="contact" className="tab-content fade-enter bg-[#FAF9F6] py-16 sm:py-20">
+    <section id="contact" className="tab-content fade-enter bg-white py-16 sm:py-20">
       <div className="max-w-7xl mx-auto px-5 sm:px-6">
         <div className="mb-12">
           <h1 className="text-3xl sm:text-4xl font-bold text-zinc-950 tracking-tight">
